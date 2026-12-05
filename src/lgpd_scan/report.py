@@ -64,6 +64,7 @@ ESTILO_RISCO = {
     Risco.NENHUM: "bold green",
 }
 PROXIMO_PASSO = "Próximo passo: "
+PROXIMO_PASSO_GENERICO = f"{PROXIMO_PASSO}lgpd-scan anonymize ARQUIVO --output SAIDA"
 
 
 def criar_console(destino: TextIO) -> Console:
@@ -86,6 +87,7 @@ def criar_console_de_arquivo(destino: TextIO) -> Console:
         highlight=False,
         force_terminal=False,
         no_color=True,
+        legacy_windows=False,  # o arquivo não pode depender do console onde o comando rodou
         width=LARGURA_FORA_DO_TERMINAL,
     )
 
@@ -175,8 +177,34 @@ def _com_aspas_se_preciso(caminho: str) -> str:
     return f'"{caminho}"' if " " in caminho else caminho
 
 
-def _proximo_passo(caminho: str) -> str:
+_SEGURO_NO_CAMINHO = frozenset(" _.-/\\:")
+
+
+def _caminho_copiavel(caminho: str, encoding: str | None) -> bool:
+    """Verdadeiro se o caminho pode ir num comando que o usuário copia sem surpresa.
+
+    Só letras, dígitos e ` _.-/\\:`: fora disso (`&`, `(`, `'`, `$`, `"`, `%`, controle) o
+    comando quebraria no shell. Também recusa nome que comece com `-` (viraria opção), que
+    contenha dado pessoal e o que o console não consegue escrever.
+    """
+    if not caminho or caminho.startswith("-"):
+        return False
+    if not all(c.isalnum() or c in _SEGURO_NO_CAMINHO for c in caminho):
+        return False
+    if nome_de_coluna_seguro(caminho) != caminho:
+        return False
+    if encoding is not None:
+        try:
+            caminho.encode(encoding)
+        except UnicodeEncodeError:
+            return False
+    return True
+
+
+def _proximo_passo(caminho: str, encoding: str | None) -> str:
     """O comando `anonymize` sugerido, com a saída `<nome>_anon<ext>`."""
+    if not _caminho_copiavel(caminho, encoding):
+        return PROXIMO_PASSO_GENERICO
     raiz, extensao = os.path.splitext(caminho)
     saida = f"{raiz}_anon{extensao}"
     return (
@@ -200,7 +228,8 @@ def renderizar_tabela(analise: Analise, console: Console, *, caminho: str | None
     # `Text` em toda célula, título e corpo: nome de arquivo e de coluna vêm de fora e não
     # podem ser interpretados como markup do Rich (`[bold]`) nem como emoji (`:smile:`).
     unidade = "linha" if analise.linhas == 1 else "linhas"
-    corpo = f"{analise.arquivo} · {_milhar(analise.linhas)} {unidade}"
+    arquivo = "".join(c if c.isprintable() else "?" for c in nome_de_coluna_seguro(analise.arquivo))
+    corpo = f"{arquivo} · {_milhar(analise.linhas)} {unidade}"
     console.print(Panel(Text(corpo), title="LGPD-Scan", expand=False))
     risco = analise.risco
     cartao_de_risco = Panel(
@@ -215,7 +244,7 @@ def renderizar_tabela(analise: Analise, console: Console, *, caminho: str | None
         return
 
     # collapse_padding: sem ele a tabela de 7 colunas passa de 80 colunas e dobra a amostra.
-    tabela = Table(box=box.SIMPLE_HEAD, pad_edge=False, collapse_padding=True)
+    tabela = Table(box=box.SIMPLE_HEAD, pad_edge=False, collapse_padding=True, show_edge=False)
     # overflow="fold" em todas: dobra a linha em vez de cortar com reticências, mesmo no
     # cabeçalho, para nunca esconder parte de um nome de coluna ou da amostra.
     tabela.add_column("Coluna", overflow="fold")
@@ -247,4 +276,4 @@ def renderizar_tabela(analise: Analise, console: Console, *, caminho: str | None
         console.print(Text(NOTA_SUSPEITAS))
     if caminho is not None and any(linha.contam > 0 for linha in analise.colunas):
         # soft_wrap: sem "\n" real, para quem copia o comando não colar duas linhas.
-        console.print(Text(_proximo_passo(caminho)), soft_wrap=True)
+        console.print(Text(_proximo_passo(caminho, console.encoding)), soft_wrap=True)

@@ -2,15 +2,18 @@
 
 import io
 import json
+import random
 
 import pytest
 from rich.console import Console
 
+from lgpd_scan._sinteticos import gerar_cpf
 from lgpd_scan.detectors.base import Tipo
 from lgpd_scan.report import (
     MOTIVO_RISCO,
     NOTA_SUSPEITAS,
     PROXIMO_PASSO,
+    PROXIMO_PASSO_GENERICO,
     SEM_ACHADOS,
     renderizar_json,
     renderizar_tabela,
@@ -65,7 +68,7 @@ def _analise(
 
 def _tabela(analise: Analise, largura: int = 200, caminho: str | None = None) -> str:
     buffer = io.StringIO()
-    console = Console(file=buffer, width=largura, force_terminal=False)
+    console = Console(file=buffer, width=largura, force_terminal=False, legacy_windows=False)
     renderizar_tabela(analise, console, caminho=caminho)
     return buffer.getvalue()
 
@@ -227,7 +230,9 @@ def test_markup_no_nome_do_arquivo_sai_literal() -> None:
 def test_painel_em_cp1252_estrito() -> None:
     bruto = io.BytesIO()
     destino = io.TextIOWrapper(bruto, encoding="cp1252", errors="strict")
-    console = Console(file=destino, force_terminal=False, width=80, highlight=False)
+    console = Console(
+        file=destino, force_terminal=False, width=80, highlight=False, legacy_windows=False
+    )
     suspeita = _linha(coluna="codigo", contam=0, suspeitas=2, confianca=Confianca.MEDIA)
     renderizar_tabela(_analise(_linha(), suspeita), console, caminho="dados.csv")
     destino.flush()
@@ -246,8 +251,9 @@ def test_80_colunas_nao_corta_amostra() -> None:
 def test_cabecalho_nao_ocupa_a_largura_toda() -> None:
     saida = _tabela(_analise(_linha()), largura=200)
     linhas = saida.splitlines()
-    fim = next(i for i, linha in enumerate(linhas) if "└" in linha or "+--" in linha)
-    assert all(len(linha) <= 80 for linha in linhas[: fim + 1])
+    fim = next(i for i, linha in enumerate(linhas) if "╰" in linha)
+    corpo = "clientes.csv · 1.000 linhas"
+    assert all(len(linha) <= len(corpo) + 4 for linha in linhas[: fim + 1])
 
 
 def test_proximo_passo_longo_fica_numa_linha() -> None:
@@ -261,6 +267,75 @@ def test_uma_linha_no_singular() -> None:
     saida = _tabela(_analise(_linha(), linhas=1))
     assert "clientes.csv · 1 linha" in saida
     assert "1 linhas" not in saida
+
+
+def test_cpf_no_nome_do_arquivo_nao_aparece() -> None:
+    cpf = gerar_cpf(random.Random(5), formatado=True)
+    nome = f"extrato_{cpf}.csv"
+    saida = _tabela(_analise(_linha(), arquivo=nome), caminho=nome)
+    assert cpf not in saida
+    assert PROXIMO_PASSO_GENERICO in saida
+
+
+@pytest.mark.parametrize(
+    "caminho",
+    [
+        "P&L.csv",
+        "dados(1).csv",
+        "o'brien.csv",
+        "a$HOME.csv",
+        "-dados.csv",
+        "a\nb.csv",
+        "a\x1b[31mb.csv",
+        'a"b.csv',
+        "a%PATH%.csv",
+    ],
+)
+def test_caminho_nao_copiavel_usa_o_generico(caminho: str) -> None:
+    saida = _tabela(_analise(_linha()), caminho=caminho)
+    assert PROXIMO_PASSO_GENERICO in saida
+
+
+def test_caminho_fora_da_codificacao_usa_o_generico() -> None:
+    bruto = io.BytesIO()
+    destino = io.TextIOWrapper(bruto, encoding="cp1252", errors="strict")
+    console = Console(
+        file=destino, force_terminal=False, width=80, highlight=False, legacy_windows=False
+    )
+    renderizar_tabela(_analise(_linha()), console, caminho="relatorio_日.csv")
+    destino.flush()
+    assert PROXIMO_PASSO_GENERICO in bruto.getvalue().decode("cp1252")
+
+
+def test_markup_no_caminho_sai_literal() -> None:
+    saida = _tabela(_analise(_linha()), caminho="[bold]x.csv")
+    assert PROXIMO_PASSO_GENERICO in saida
+    assert "[bold]x.csv" not in saida.replace("clientes.csv", "")
+
+
+def test_80_colunas_com_os_quatro_contadores() -> None:
+    amostras = {
+        Tipo.CPF: "***.172.244-**",
+        Tipo.CNPJ: "**.***.***/0001-**",
+        Tipo.EMAIL: "c*******@example.com",
+        Tipo.TELEFONE: "(51) 9****-9791",
+    }
+    colunas = [
+        _linha(coluna=f"c{i}", indice_coluna=i, tipo=tipo, amostra=amostra)
+        for i, (tipo, amostra) in enumerate(amostras.items())
+    ]
+    saida = _tabela(_analise(*colunas), largura=80)
+    linhas = saida.splitlines()
+    for amostra in amostras.values():
+        assert any(amostra in linha for linha in linhas)
+    for titulo in ("─ CPF ─", "─ CNPJ ─", "─ E-mail ─", "─ Telefone ─"):
+        assert titulo in saida
+
+
+def test_controle_no_nome_do_cabecalho_vira_interrogacao() -> None:
+    saida = _tabela(_analise(_linha(), arquivo="a\x1bb.csv"))
+    assert "\x1b" not in saida
+    assert "a?b.csv" in saida
 
 
 def test_arquivo_nunca_tem_ansi(monkeypatch: pytest.MonkeyPatch) -> None:
