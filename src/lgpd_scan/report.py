@@ -148,7 +148,9 @@ def renderizar_json(analise: Analise) -> str:
     """O relatório em JSON, ASCII puro (`\\uXXXX` para o resto), chaves na ordem do esquema v1."""
     documento = {
         "schema_version": SCHEMA_VERSION,
-        "arquivo": analise.arquivo,
+        # O nome do arquivo pode conter dado pessoal ("extrato_<CPF>.csv"): mesma máscara do
+        # painel e dos nomes de coluna (ADR-0009).
+        "arquivo": nome_de_coluna_seguro(analise.arquivo),
         "linhas": analise.linhas,
         "risco": analise.risco.value,
         "colunas": [
