@@ -15,6 +15,7 @@ from lgpd_scan.report import (
     PROXIMO_PASSO,
     PROXIMO_PASSO_GENERICO,
     SEM_ACHADOS,
+    nome_de_coluna_seguro,
     renderizar_json,
     renderizar_tabela,
     tabela_como_texto,
@@ -91,6 +92,14 @@ def test_json_tem_as_chaves_e_os_tipos_do_esquema_v1() -> None:
     assert coluna["confianca"] == "alta"
     assert coluna["amostra"] == "***.172.244-**"
     assert coluna["ambiguo"] is False
+
+
+def test_json_mascara_o_nome_do_arquivo() -> None:
+    cpf = gerar_cpf(random.Random(41), formatado=False)
+    nome = f"extrato_{cpf}.csv"
+    texto = renderizar_json(_analise(_linha(), arquivo=nome))
+    assert cpf not in texto
+    assert json.loads(texto)["arquivo"] == nome_de_coluna_seguro(nome)
 
 
 def test_json_arredonda_pct_preenchidas_a_uma_casa() -> None:
