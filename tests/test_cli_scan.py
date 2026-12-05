@@ -11,6 +11,7 @@ import pytest
 
 from lgpd_scan._sinteticos import gerar_cnpj, gerar_cpf, gerar_email, gerar_telefone
 from lgpd_scan.cli import main
+from lgpd_scan.report import PROXIMO_PASSO
 
 RNG = random.Random(10)
 
@@ -33,6 +34,11 @@ def _com_cpf(pasta: Path) -> Path:
 def test_so_cnpj_sai_com_0(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["scan", str(_so_cnpj(tmp_path))]) == 0
     assert "risco BAIXO" in capsys.readouterr().out
+
+
+def test_scan_mostra_proximo_passo(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["scan", str(_com_cpf(tmp_path))]) == 1
+    assert PROXIMO_PASSO in capsys.readouterr().out
 
 
 def test_so_suspeitas_sai_com_0(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -145,7 +151,9 @@ def test_output_sobrescreve_arquivo_existente(tmp_path: Path) -> None:
     main(["scan", str(_so_cnpj(tmp_path)), "--output", str(destino)])
     novo = destino.read_text(encoding="utf-8")
     assert "velho" not in novo
-    assert novo.startswith("LGPD-Scan · cnpj.csv · 5 linhas · risco BAIXO")
+    assert "LGPD-Scan" in novo
+    assert "cnpj.csv · 5 linhas" in novo
+    assert "risco BAIXO" in novo
 
 
 def test_tabela_com_output_grava_a_amostra_inteira_sem_reticencias(

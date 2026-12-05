@@ -167,14 +167,14 @@ def _escrever_protegido(escrever: Callable[[], None], complemento: str = "") -> 
     return None
 
 
-def _escrever_no_stdout(analise: Analise, formato: str) -> int | None:
+def _escrever_no_stdout(analise: Analise, formato: str, caminho: str) -> int | None:
     """Escreve o relatório. Devolve `SAIDA_ERRO` se não deu para escrever, senão `None`."""
 
     def escrever() -> None:
         if formato == "json":
             sys.stdout.write(renderizar_json(analise) + "\n")
         else:
-            renderizar_tabela(analise, criar_console(sys.stdout))
+            renderizar_tabela(analise, criar_console(sys.stdout), caminho=caminho)
 
     return _escrever_protegido(escrever)
 
@@ -224,7 +224,7 @@ def _comando_scan(args: argparse.Namespace) -> int:
 
     _aviso_de_cabecalho(leitor.cabecalho)
     if saida is None:
-        falha = _escrever_no_stdout(analise, args.format)
+        falha = _escrever_no_stdout(analise, args.format, str(arquivo))
         if falha is not None:
             return falha
     else:
@@ -232,7 +232,7 @@ def _comando_scan(args: argparse.Namespace) -> int:
             if args.format == "json":
                 texto = renderizar_json(analise) + "\n"
             else:
-                texto = tabela_como_texto(analise)
+                texto = tabela_como_texto(analise, caminho=str(arquivo))
             _gravar_atomico(texto, saida)
         except OSError as erro:
             return _erro(
