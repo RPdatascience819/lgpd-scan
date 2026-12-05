@@ -6,7 +6,7 @@ mascarada em `scoring`, e este módulo só a repassa.
 
 import io
 import json
-import os
+import ntpath
 import re
 from typing import TextIO
 
@@ -174,23 +174,30 @@ def _so_suspeita(linha: LinhaRelatorio) -> bool:
 
 
 def _com_aspas_se_preciso(caminho: str) -> str:
-    return f'"{caminho}"' if " " in caminho else caminho
+    # Aspas duplas também com `\`: no bash, `C:\dados` sem aspas perde as barras. Seguro nos
+    # três shells porque `$`, crase, `"` e `%` já estão fora do conjunto aceito.
+    return f'"{caminho}"' if " " in caminho or "\\" in caminho else caminho
 
 
-_SEGURO_NO_CAMINHO = frozenset(" _.-/\\:")
+_SEGURO_NO_CAMINHO = frozenset(" _.-/\\")
 
 
 def _caminho_copiavel(caminho: str, encoding: str | None) -> bool:
     """Verdadeiro se o caminho pode ir num comando que o usuário copia sem surpresa.
 
-    Só letras, dígitos e ` _.-/\\:`: fora disso (`&`, `(`, `'`, `$`, `"`, `%`, controle) o
-    comando quebraria no shell. Também recusa nome que comece com `-` (viraria opção), que
-    contenha dado pessoal e o que o console não consegue escrever.
+    Só letras e dígitos ASCII e ` _.-/\\`, mais `:` na letra de unidade (`C:`): fora disso
+    (`&`, `(`, `'`, `$`, `"`, `%`, controle, dígitos de largura total) o comando quebraria no
+    shell ou escaparia dos detectores. Também recusa nome que comece com `-` (viraria opção),
+    que contenha dado pessoal e o que o console não consegue escrever.
     """
     if not caminho or caminho.startswith("-"):
         return False
-    if not all(c.isalnum() or c in _SEGURO_NO_CAMINHO for c in caminho):
-        return False
+    for i, c in enumerate(caminho):
+        if c == ":":
+            if i != 1 or not (caminho[0].isascii() and caminho[0].isalpha()):
+                return False
+        elif not ((c.isascii() and c.isalnum()) or c in _SEGURO_NO_CAMINHO):
+            return False
     if nome_de_coluna_seguro(caminho) != caminho:
         return False
     if encoding is not None:
@@ -205,7 +212,7 @@ def _proximo_passo(caminho: str, encoding: str | None) -> str:
     """O comando `anonymize` sugerido, com a saída `<nome>_anon<ext>`."""
     if not _caminho_copiavel(caminho, encoding):
         return PROXIMO_PASSO_GENERICO
-    raiz, extensao = os.path.splitext(caminho)
+    raiz, extensao = ntpath.splitext(caminho)  # `/` e `\` separam em qualquer SO
     saida = f"{raiz}_anon{extensao}"
     return (
         f"{PROXIMO_PASSO}lgpd-scan anonymize {_com_aspas_se_preciso(caminho)} "

@@ -296,6 +296,40 @@ def test_caminho_nao_copiavel_usa_o_generico(caminho: str) -> None:
     assert PROXIMO_PASSO_GENERICO in saida
 
 
+def test_digitos_de_largura_total_nao_sao_copiaveis() -> None:
+    cpf = gerar_cpf(random.Random(6), formatado=False)
+    largo = "".join(chr(0xFF10 + int(d)) for d in cpf)
+    nome = f"extrato_{largo}.csv"
+    saida = _tabela(_analise(_linha()), caminho=nome)
+    linha = next(x for x in saida.splitlines() if PROXIMO_PASSO in x)
+    assert PROXIMO_PASSO_GENERICO in saida
+    assert largo not in linha
+
+
+def test_caminho_com_barra_invertida_vai_entre_aspas() -> None:
+    saida = _tabela(_analise(_linha()), caminho="C:\\dados\\x.csv")
+    assert '"C:\\dados\\x.csv" --output "C:\\dados\\x_anon.csv"' in saida
+
+
+@pytest.mark.parametrize(
+    ("caminho", "esperado"),
+    [
+        ("./x.csv", "./x.csv --output ./x_anon.csv"),
+        ("..\\x.csv", '"..\\x.csv" --output "..\\x_anon.csv"'),
+        ("a.d\\f", '"a.d\\f" --output "a.d\\f_anon"'),
+    ],
+)
+def test_caminho_relativo_mantem_o_diretorio(caminho: str, esperado: str) -> None:
+    saida = _tabela(_analise(_linha()), caminho=caminho)
+    assert f"lgpd-scan anonymize {esperado}" in saida
+
+
+def test_dois_pontos_fora_da_unidade_usa_o_generico() -> None:
+    for caminho in ("ab:c.csv", "dir/a:b.csv", ":x.csv", "C:\\a:b.csv"):
+        assert PROXIMO_PASSO_GENERICO in _tabela(_analise(_linha()), caminho=caminho)
+    assert PROXIMO_PASSO_GENERICO not in _tabela(_analise(_linha()), caminho="C:x.csv")
+
+
 def test_caminho_fora_da_codificacao_usa_o_generico() -> None:
     bruto = io.BytesIO()
     destino = io.TextIOWrapper(bruto, encoding="cp1252", errors="strict")

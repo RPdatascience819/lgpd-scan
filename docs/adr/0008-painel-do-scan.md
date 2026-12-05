@@ -32,4 +32,8 @@ só renderizador atende a tela e o `--output`, que continua sem cor e com largur
 - **Negativas / custos aceitos:** a primeira linha da saída mudou, então quem lia a saída em
   texto deve usar o JSON, que é o contrato estável. O texto escrito por nós usa só caracteres
   do cp1252; as bordas ficam com o Rich, que as troca por ASCII nesse console.
+  O caminho digitado é ecoado no próximo passo, e só o que os detectores reconhecem é
+  mascarado (um diretório com nome de pessoa aparece). Dígitos de largura total não são
+  detectados pelos detectores: limite conhecido, fora do escopo; o caminho copiável aceita só
+  ASCII, então eles caem no comando genérico.
 - **O que revisitar e quando:** relatório HTML compartilhável na Fase 2.
