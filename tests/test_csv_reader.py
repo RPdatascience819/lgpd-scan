@@ -317,6 +317,65 @@ def test_utf16_pela_marca_de_ordem_de_bytes(tmp_path: Path) -> None:
     assert _todas(leitor) == [["João", "1"]]
 
 
+_TEXTO_UTF16 = "nome,cpf\r\nJoão,1\r\nZoé,2\r\n"
+
+
+@pytest.mark.parametrize(
+    ("codec", "sugerido", "outro"),
+    [("utf-16-le", "utf-16-le", "utf-16-be"), ("utf-16-be", "utf-16-be", "utf-16-le")],
+)
+def test_utf16_sem_bom_vira_erro_com_a_codificacao_sugerida(
+    tmp_path: Path, codec: str, sugerido: str, outro: str
+) -> None:
+    caminho = _grava(tmp_path, _TEXTO_UTF16.encode(codec))
+    with pytest.raises(ErroLeitura, match="bytes nulos") as info:
+        LeitorCsv(caminho)
+    mensagem = str(info.value)
+    assert sugerido in mensagem
+    assert outro not in mensagem
+    assert "João" not in mensagem
+
+
+def test_utf16_sem_bom_so_com_nulos_empatados_sugere_as_duas(tmp_path: Path) -> None:
+    caminho = _grava(tmp_path, b"a,b\n\x00\x00\n")  # um nulo par e um ímpar
+    with pytest.raises(ErroLeitura) as info:
+        LeitorCsv(caminho)
+    assert "utf-16-le" in str(info.value)
+    assert "utf-16-be" in str(info.value)
+
+
+def test_um_unico_byte_nulo_depois_do_primeiro_bloco_e_achado(tmp_path: Path) -> None:
+    linha = b"abcdefghij,0123456789,Ana Bia\n"  # 30 bytes
+    n = (2 * csv_reader._TAMANHO_BLOCO) // len(linha) + 10
+    dados = linha * n + b"x,y\x00z\n" + linha
+    assert dados.index(b"\x00") > csv_reader._TAMANHO_BLOCO
+    with pytest.raises(ErroLeitura, match="bytes nulos"):
+        LeitorCsv(_grava(tmp_path, dados))
+
+
+def test_utf16_le_sem_bom_com_encoding_informado_e_lido(tmp_path: Path) -> None:
+    caminho = _grava(tmp_path, _TEXTO_UTF16.encode("utf-16-le"))
+    leitor = LeitorCsv(caminho, encoding="utf-16-le")
+    assert leitor.cabecalho == ["nome", "cpf"]
+    assert _todas(leitor) == [["João", "1"], ["Zoé", "2"]]
+
+
+@pytest.mark.parametrize("codec", ["utf-16", "utf-16-le", "utf-16-be"])
+def test_utf16_com_bom_continua_lido_sem_encoding(tmp_path: Path, codec: str) -> None:
+    bom = {"utf-16": b"", "utf-16-le": b"\xff\xfe", "utf-16-be": b"\xfe\xff"}[codec]
+    leitor = LeitorCsv(_grava(tmp_path, bom + _TEXTO_UTF16.encode(codec)))
+    assert leitor.formato.encoding == "utf-16"
+    assert leitor.cabecalho == ["nome", "cpf"]
+    assert _todas(leitor) == [["João", "1"], ["Zoé", "2"]]
+
+
+@pytest.mark.parametrize("codec", ["utf-8", "utf-8-sig", "cp1252"])
+def test_codificacoes_de_um_byte_sem_nulos_nao_mudam(tmp_path: Path, codec: str) -> None:
+    leitor = LeitorCsv(_grava(tmp_path, _TEXTO_UTF16.encode(codec)))
+    assert leitor.cabecalho == ["nome", "cpf"]
+    assert _todas(leitor) == [["João", "1"], ["Zoé", "2"]]
+
+
 @pytest.mark.parametrize("delimitador", ['"', "\n", "\r"])
 def test_delimitador_recusado_pelo_csv_vira_erro_leitura(tmp_path: Path, delimitador: str) -> None:
     with pytest.raises(ErroLeitura, match="delimitador") as info:

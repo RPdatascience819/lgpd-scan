@@ -62,6 +62,41 @@ def _linha_do_erro(caminho: Path, encoding: str) -> int | None:
     return None
 
 
+def _recusa_bytes_nulos(caminho: Path) -> None:
+    """Sem BOM e sem `--encoding`, um byte nulo em qualquer ponto vira `ErroLeitura`.
+
+    UTF-8 e cp1252 de texto de planilha não têm `0x00`; UTF-16 sem marca tem um a cada
+    caractere latino. Sem esta checagem o arquivo seria lido como cp1252, com cabeçalho
+    `n\\x00o\\x00m\\x00e\\x00`, e os detectores não achariam nada (falsa segurança).
+    O arquivo inteiro é varrido em blocos fixos: memória constante.
+    """
+    with open(caminho, "rb") as f:
+        primeiro = f.read(_TAMANHO_BLOCO)
+        bloco = primeiro
+        achou = False
+        while bloco:
+            if b"\x00" in bloco:
+                achou = True
+                break
+            bloco = f.read(_TAMANHO_BLOCO)
+    if not achou:
+        return
+    # No UTF-16 LE os nulos de texto latino ficam nas posições ímpares; no BE, nas pares. O
+    # primeiro bloco começa no byte 0, então a paridade do bloco é a do arquivo.
+    impares = primeiro[1::2].count(b"\x00")
+    pares = primeiro[0::2].count(b"\x00")
+    if impares > pares:
+        sugestao = "--encoding utf-16-le"
+    elif pares > impares:
+        sugestao = "--encoding utf-16-be"
+    else:
+        sugestao = "--encoding utf-16-le ou --encoding utf-16-be"
+    raise ErroLeitura(
+        "o arquivo contém bytes nulos e parece ser UTF-16 sem marca de ordem de bytes; "
+        f"informe a codificação com {sugestao}"
+    )
+
+
 def _decide_encoding(caminho: Path, encoding: str | None) -> str:
     if encoding is not None:
         candidatas = [encoding]
@@ -70,7 +105,11 @@ def _decide_encoding(caminho: Path, encoding: str | None) -> str:
             marca = f.read(2)
         # BOM de UTF-16. A marca do UTF-32 LE (FF FE 00 00) também começa com FF FE: fora do
         # escopo.
-        candidatas = ["utf-16"] if marca in (b"\xff\xfe", b"\xfe\xff") else ["utf-8-sig", "cp1252"]
+        if marca in (b"\xff\xfe", b"\xfe\xff"):
+            candidatas = ["utf-16"]
+        else:
+            _recusa_bytes_nulos(caminho)
+            candidatas = ["utf-8-sig", "cp1252"]
     linha = None
     for candidata in candidatas:
         try:

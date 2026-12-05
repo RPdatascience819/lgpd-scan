@@ -300,6 +300,37 @@ class _StdoutQuebrado:
         return self._fd  # um descritor válido: o programa o redireciona para o nulo
 
 
+def _utf16_le_sem_bom(pasta: Path) -> tuple[Path, list[str]]:
+    cpfs = [gerar_cpf(RNG, formatado=True) for _ in range(10)]
+    texto = "nome,cpf\r\n" + "".join(f"Zoé,{cpf}\r\n" for cpf in cpfs)
+    caminho = pasta / "utf16.csv"
+    caminho.write_bytes(texto.encode("utf-16-le"))
+    return caminho, cpfs
+
+
+@pytest.mark.parametrize("comando", ["scan", "anonymize"])
+def test_utf16_sem_bom_da_2_com_mensagem_e_nao_cria_saida(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], comando: str
+) -> None:
+    entrada, _ = _utf16_le_sem_bom(tmp_path)
+    saida = tmp_path / "saida.csv"
+    assert main([comando, str(entrada), "--output", str(saida)]) == 2
+    erro = capsys.readouterr().err
+    assert "utf-16-le" in erro
+    assert "bytes nulos" in erro
+    assert not saida.exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["utf16.csv"]
+
+
+def test_anonymize_com_encoding_utf16_le_nao_deixa_cpf_em_claro(tmp_path: Path) -> None:
+    entrada, cpfs = _utf16_le_sem_bom(tmp_path)
+    saida = tmp_path / "saida.csv"
+    assert main(["anonymize", str(entrada), "--output", str(saida), "--encoding", "utf-16-le"]) == 0
+    texto = saida.read_bytes().decode("utf-16-le")
+    assert texto.startswith("nome,cpf")
+    assert not any(cpf in texto for cpf in cpfs)
+
+
 def test_ctrl_c_vira_interrompido_e_130(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
