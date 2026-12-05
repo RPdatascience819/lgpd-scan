@@ -6,18 +6,21 @@ mascarada em `scoring`, e este módulo só a repassa.
 
 import io
 import json
+import ntpath
 import re
 from typing import TextIO
 
 from rich import box
+from rich.columns import Columns
 from rich.console import Console
+from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
 from lgpd_scan.detectors import DETECTORES
 from lgpd_scan.detectors.base import Ocorrencia, Tipo
 from lgpd_scan.mascara import mascarar
-from lgpd_scan.scoring import Analise, Confianca, LinhaRelatorio
+from lgpd_scan.scoring import Analise, Confianca, LinhaRelatorio, Risco
 
 SCHEMA_VERSION = 1
 
@@ -45,6 +48,23 @@ _NOME_TIPO = {
     Tipo.TELEFONE: "Telefone",
 }
 _NOME_CONFIANCA = {Confianca.ALTA: "alta", Confianca.MEDIA: "média"}
+_ESTILO_CONFIANCA = {Confianca.ALTA: "green", Confianca.MEDIA: "yellow"}
+
+# Motivo de cada nível, derivado das regras do ADR-0007. Só caracteres do cp1252.
+MOTIVO_RISCO = {
+    Risco.ALTO: "CPF com confiança alta",
+    Risco.MEDIO: "dados pessoais, mas nenhum CPF de confiança alta",
+    Risco.BAIXO: "só CNPJ (dado de empresa)",
+    Risco.NENHUM: "nada que conte no risco",
+}
+ESTILO_RISCO = {
+    Risco.ALTO: "bold red",
+    Risco.MEDIO: "bold yellow",
+    Risco.BAIXO: "bold blue",
+    Risco.NENHUM: "bold green",
+}
+PROXIMO_PASSO = "Próximo passo: "
+PROXIMO_PASSO_GENERICO = f"{PROXIMO_PASSO}lgpd-scan anonymize ARQUIVO --output SAIDA"
 
 
 def criar_console(destino: TextIO) -> Console:
@@ -67,14 +87,15 @@ def criar_console_de_arquivo(destino: TextIO) -> Console:
         highlight=False,
         force_terminal=False,
         no_color=True,
+        legacy_windows=False,  # o arquivo não pode depender do console onde o comando rodou
         width=LARGURA_FORA_DO_TERMINAL,
     )
 
 
-def tabela_como_texto(analise: Analise) -> str:
-    """A tabela inteira numa string, no formato de `--output`."""
+def tabela_como_texto(analise: Analise, *, caminho: str | None = None) -> str:
+    """O painel inteiro numa string, no formato de `--output`."""
     buffer = io.StringIO()
-    renderizar_tabela(analise, criar_console_de_arquivo(buffer))
+    renderizar_tabela(analise, criar_console_de_arquivo(buffer), caminho=caminho)
     return buffer.getvalue()
 
 
@@ -152,21 +173,85 @@ def _so_suspeita(linha: LinhaRelatorio) -> bool:
     return linha.contam == 0 and linha.suspeitas > 0
 
 
-def renderizar_tabela(analise: Analise, console: Console) -> None:
-    """Imprime o título, a tabela (ou "nada encontrado") e a nota de suspeitas."""
-    # `Text` em toda célula e no título: nome de coluna vem do arquivo e não pode ser
-    # interpretado como markup do Rich (`[bold]`) nem como emoji (`:smile:`).
-    titulo = (
-        f"LGPD-Scan · {analise.arquivo} · {_milhar(analise.linhas)} linhas · "
-        f"risco {analise.risco.value.upper()}"
+def _com_aspas_se_preciso(caminho: str) -> str:
+    # Aspas duplas também com `\`: no bash, `C:\dados` sem aspas perde as barras. Seguro nos
+    # três shells porque `$`, crase, `"` e `%` já estão fora do conjunto aceito.
+    return f'"{caminho}"' if " " in caminho or "\\" in caminho else caminho
+
+
+_SEGURO_NO_CAMINHO = frozenset(" _.-/\\")
+
+
+def _caminho_copiavel(caminho: str, encoding: str | None) -> bool:
+    """Verdadeiro se o caminho pode ir num comando que o usuário copia sem surpresa.
+
+    Só letras e dígitos ASCII e ` _.-/\\`, mais `:` na letra de unidade (`C:`): fora disso
+    (`&`, `(`, `'`, `$`, `"`, `%`, controle, dígitos de largura total) o comando quebraria no
+    shell ou escaparia dos detectores. Também recusa nome que comece com `-` (viraria opção),
+    que contenha dado pessoal e o que o console não consegue escrever.
+    """
+    if not caminho or caminho.startswith("-"):
+        return False
+    for i, c in enumerate(caminho):
+        if c == ":":
+            if i != 1 or not (caminho[0].isascii() and caminho[0].isalpha()):
+                return False
+        elif not ((c.isascii() and c.isalnum()) or c in _SEGURO_NO_CAMINHO):
+            return False
+    if nome_de_coluna_seguro(caminho) != caminho:
+        return False
+    if encoding is not None:
+        try:
+            caminho.encode(encoding)
+        except UnicodeEncodeError:
+            return False
+    return True
+
+
+def _proximo_passo(caminho: str, encoding: str | None) -> str:
+    """O comando `anonymize` sugerido, com a saída `<nome>_anon<ext>`."""
+    if not _caminho_copiavel(caminho, encoding):
+        return PROXIMO_PASSO_GENERICO
+    raiz, extensao = ntpath.splitext(caminho)  # `/` e `\` separam em qualquer SO
+    saida = f"{raiz}_anon{extensao}"
+    return (
+        f"{PROXIMO_PASSO}lgpd-scan anonymize {_com_aspas_se_preciso(caminho)} "
+        f"--output {_com_aspas_se_preciso(saida)}"
     )
-    console.print(Text(titulo))
-    console.print()
+
+
+def _contadores(analise: Analise) -> list[Panel]:
+    """Um cartão por tipo com total que conta (suspeitas ficam de fora)."""
+    cartoes = []
+    for tipo, nome in _NOME_TIPO.items():
+        total = sum(linha.contam for linha in analise.colunas if linha.tipo == tipo)
+        if total > 0:
+            cartoes.append(Panel(Text(_milhar(total)), title=Text(nome), expand=False))
+    return cartoes
+
+
+def renderizar_tabela(analise: Analise, console: Console, *, caminho: str | None = None) -> None:
+    """Imprime o painel: cabeçalho, risco, contadores, tabela, nota e próximo passo."""
+    # `Text` em toda célula, título e corpo: nome de arquivo e de coluna vêm de fora e não
+    # podem ser interpretados como markup do Rich (`[bold]`) nem como emoji (`:smile:`).
+    unidade = "linha" if analise.linhas == 1 else "linhas"
+    arquivo = "".join(c if c.isprintable() else "?" for c in nome_de_coluna_seguro(analise.arquivo))
+    corpo = f"{arquivo} · {_milhar(analise.linhas)} {unidade}"
+    console.print(Panel(Text(corpo), title="LGPD-Scan", expand=False))
+    risco = analise.risco
+    cartao_de_risco = Panel(
+        Text(MOTIVO_RISCO[risco]),
+        title=Text(f"risco {risco.value.upper()}"),
+        border_style=ESTILO_RISCO[risco],
+        expand=False,
+    )
+    console.print(Columns([cartao_de_risco, *_contadores(analise)]))
     if not analise.colunas:
         console.print(Text(SEM_ACHADOS))
         return
 
-    tabela = Table(box=box.SIMPLE_HEAD, pad_edge=False)
+    # collapse_padding: sem ele a tabela de 7 colunas passa de 80 colunas e dobra a amostra.
+    tabela = Table(box=box.SIMPLE_HEAD, pad_edge=False, collapse_padding=True, show_edge=False)
     # overflow="fold" em todas: dobra a linha em vez de cortar com reticências, mesmo no
     # cabeçalho, para nunca esconder parte de um nome de coluna ou da amostra.
     tabela.add_column("Coluna", overflow="fold")
@@ -189,9 +274,13 @@ def renderizar_tabela(analise: Analise, console: Console) -> None:
             Text(_milhar(linha.contam)),
             Text(_milhar(linha.suspeitas)),
             Text(_percentual(linha.pct_preenchidas)),
-            Text(confianca),
+            Text(confianca, style=_ESTILO_CONFIANCA[linha.confianca]),
             Text(amostra),
+            style="dim" if _so_suspeita(linha) else None,
         )
     console.print(tabela)
     if any(linha.suspeitas > 0 for linha in analise.colunas):
         console.print(Text(NOTA_SUSPEITAS))
+    if caminho is not None and any(linha.contam > 0 for linha in analise.colunas):
+        # soft_wrap: sem "\n" real, para quem copia o comando não colar duas linhas.
+        console.print(Text(_proximo_passo(caminho, console.encoding)), soft_wrap=True)
