@@ -31,6 +31,8 @@ htmlcov/
 *.sqlite
 *.sqlite3
 !examples/**
+# ...mas nunca o cache do Python gerado ao rodar os scripts de examples/
+examples/**/__pycache__/
 
 # --- Relatórios gerados pela ferramenta ---
 relatorio*.html
