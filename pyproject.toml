@@ -1,9 +1,10 @@
 [project]
 name = "lgpd-scan"
-version = "0.1.0.dev0"
+version = "0.1.0rc1"
 description = "Encontra dados pessoais brasileiros em planilhas e bancos, avalia o risco e anonimiza."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "rich>=15.0.0,<16",

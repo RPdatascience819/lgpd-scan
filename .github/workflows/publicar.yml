@@ -1,0 +1,72 @@
+name: Publicar
+
+# Dispara só com uma tag de versão criada pelo mantenedor (v0.1.0rc1, v0.1.0, ...).
+# Tag com "rc" vai para o TestPyPI (ensaio); sem "rc", para o PyPI, com aprovação manual.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (sdist e wheel)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Conferir que a tag corresponde à versão do pyproject.toml
+        run: |
+          uv run --no-project python - <<'FIM'
+          import os, sys, tomllib
+          with open("pyproject.toml", "rb") as arquivo:
+              versao = tomllib.load(arquivo)["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          if tag != f"v{versao}":
+              sys.exit(f"a tag {tag} não corresponde à versão {versao} do pyproject.toml")
+          print(f"tag {tag} = versão {versao}")
+          FIM
+      - run: uv build
+      - name: Teste de fumaça da wheel construída
+        run: uvx --no-cache --from dist/*.whl lgpd-scan --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  testpypi:
+    name: publicar no TestPyPI
+    needs: build
+    if: contains(github.ref_name, 'rc')
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write # obrigatória no Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    name: publicar no PyPI
+    needs: build
+    if: ${{ !contains(github.ref_name, 'rc') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/lgpd-scan
+    permissions:
+      id-token: write # obrigatória no Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

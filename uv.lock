@@ -126,7 +126,7 @@ wheels = [
 
 [[package]]
 name = "lgpd-scan"
-version = "0.1.0.dev0"
+version = "0.1.0rc1"
 source = { editable = "." }
 dependencies = [
     { name = "rich" },
