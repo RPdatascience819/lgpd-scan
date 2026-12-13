@@ -1,13 +1,38 @@
 [project]
 name = "lgpd-scan"
-version = "0.1.0.dev0"
-description = "Encontra dados pessoais brasileiros em planilhas e bancos, avalia o risco e anonimiza."
+version = "0.1.0rc1"
+description = "Encontra CPF, CNPJ, e-mail e telefone em arquivos CSV, avalia o risco e mascara."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "rich>=15.0.0,<16",
 ]
+keywords = ["lgpd", "dados pessoais", "cpf", "cnpj", "pii", "mascaramento", "csv", "privacidade"]
+# Conferidos contra a lista oficial (pacote trove-classifiers); o PyPI recusa um inexistente.
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Security",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/RPdatascience819/lgpd-scan"
+Source = "https://github.com/RPdatascience819/lgpd-scan"
+Issues = "https://github.com/RPdatascience819/lgpd-scan/issues"
 
 [project.scripts]
 lgpd-scan = "lgpd_scan.cli:executar"
