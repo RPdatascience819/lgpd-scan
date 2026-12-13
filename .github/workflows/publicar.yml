@@ -1,7 +1,8 @@
 name: Publicar
 
 # Dispara só com uma tag de versão criada pelo mantenedor (v0.1.0rc1, v0.1.0, ...).
-# Tag com "rc" vai para o TestPyPI (ensaio); sem "rc", para o PyPI, com aprovação manual.
+# vX.Y.ZrcN vai para o TestPyPI (ensaio); vX.Y.Z, para o PyPI, com aprovação manual.
+# Qualquer outra forma de tag falha no build, antes de publicar.
 on:
   push:
     tags: ["v*"]
@@ -9,29 +10,64 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: publicar-${{ github.ref }}
+  cancel-in-progress: false # nunca interromper uma publicação no meio
+
 jobs:
   build:
     name: build (sdist e wheel)
     runs-on: ubuntu-latest
+    outputs:
+      canal: ${{ steps.versao.outputs.canal }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: Conferir que a tag corresponde à versão do pyproject.toml
+          fetch-depth: 0 # histórico completo, para conferir que a tag está na main
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Conferir que o commit da tag está na main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::o commit $GITHUB_SHA da tag não está na main; só se publica o que foi mesclado"
+            exit 1
+          fi
+      - name: Conferir a tag contra a versão do pyproject.toml e escolher o canal
+        id: versao
         run: |
           uv run --no-project python - <<'FIM'
-          import os, sys, tomllib
+          import os, re, sys, tomllib
           with open("pyproject.toml", "rb") as arquivo:
               versao = tomllib.load(arquivo)["project"]["version"]
           tag = os.environ["GITHUB_REF_NAME"]
           if tag != f"v{versao}":
               sys.exit(f"a tag {tag} não corresponde à versão {versao} do pyproject.toml")
-          print(f"tag {tag} = versão {versao}")
+          if re.fullmatch(r"\d+\.\d+\.\d+", versao):
+              canal = "pypi"
+          elif re.fullmatch(r"\d+\.\d+\.\d+rc\d+", versao):
+              canal = "testpypi"
+          else:
+              sys.exit(f"versão {versao} fora das formas publicáveis (X.Y.Z ou X.Y.ZrcN)")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as saida:
+              saida.write(f"canal={canal}\n")
+          print(f"tag {tag} = versão {versao} -> {canal}")
           FIM
+      - name: Testes antes de construir
+        run: |
+          uv sync --locked
+          uv run pytest
       - run: uv build
-      - name: Teste de fumaça da wheel construída
-        run: uvx --no-cache --from dist/*.whl lgpd-scan --version
+      - name: Teste de fumaça da wheel construída (na versão mínima do Python)
+        run: |
+          uvx --no-cache --from dist/*.whl lgpd-scan --version
+          # scan do CSV de exemplo: código 1 = risco MÉDIO/ALTO encontrado, o esperado aqui.
+          # Uma exceção não tratada também sai com 1, por isso o JSON também é conferido.
+          codigo=0
+          relatorio=$(uvx --no-cache --python 3.11 --from dist/*.whl \
+            lgpd-scan scan examples/clientes_ficticios.csv --format json) || codigo=$?
+          test "$codigo" -eq 1
+          printf '%s' "$relatorio" | python3 -c \
+            "import json, sys; risco = json.load(sys.stdin)['risco']; print('risco:', risco); assert risco in ('medio', 'alto')"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
@@ -40,7 +76,7 @@ jobs:
   testpypi:
     name: publicar no TestPyPI
     needs: build
-    if: contains(github.ref_name, 'rc')
+    if: needs.build.outputs.canal == 'testpypi'
     runs-on: ubuntu-latest
     environment: testpypi
     permissions:
@@ -57,7 +93,7 @@ jobs:
   pypi:
     name: publicar no PyPI
     needs: build
-    if: ${{ !contains(github.ref_name, 'rc') }}
+    if: needs.build.outputs.canal == 'pypi'
     runs-on: ubuntu-latest
     environment:
       name: pypi

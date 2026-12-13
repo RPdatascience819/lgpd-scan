@@ -14,9 +14,10 @@ de senhas do responsável; chaves de API são geradas só na fase que as usa.
 
 O pacote é publicado pelo workflow `.github/workflows/publicar.yml` via **Trusted
 Publishing** (OIDC): o PyPI confia num workflow específico deste repositório e não existe
-token de API para guardar ou vazar. Uma tag `v*` dispara o workflow; com `rc` no nome
-publica no TestPyPI (ensaio), sem `rc` publica no PyPI depois da aprovação manual no
-environment `pypi`.
+token de API para guardar ou vazar. Uma tag `v*` dispara o workflow. Antes de publicar,
+ele exige que o commit da tag esteja na `main`, confere a tag contra a versão do
+`pyproject.toml` e roda os testes: `vX.Y.ZrcN` publica no TestPyPI (ensaio), `vX.Y.Z` publica no
+PyPI depois da aprovação manual no environment `pypi`; qualquer outra forma falha.
 
 Valores do *pending publisher*, iguais nas duas contas exceto o environment:
 
@@ -28,8 +29,17 @@ Valores do *pending publisher*, iguais nas duas contas exceto o environment:
 | Workflow name | `publicar.yml` | `publicar.yml` |
 | Environment name | `testpypi` | `pypi` |
 
-No GitHub (Settings → Environments): `testpypi` sem restrição; `pypi` com *required
-reviewer* = o mantenedor, para que nenhuma versão chegue ao PyPI sem aprovação.
+No GitHub:
+
+- **Settings → Environments**, nos dois environments (`testpypi` e `pypi`): em
+  *Deployment branches and tags*, escolher **Selected branches and tags** e adicionar uma
+  regra do tipo **Tag** com o padrão `v*`. Assim, nem um workflow alterado numa branch
+  consegue a identidade OIDC desses environments.
+- No `pypi`, também *Required reviewers* = o mantenedor, para que nenhuma versão chegue ao
+  PyPI sem aprovação.
+- **Settings → Rules → Rulesets → New tag ruleset**, alvo `v*`, com *Restrict creations*,
+  *Restrict updates* e *Restrict deletions*; na *Bypass list*, só o papel de administrador
+  do repositório. Só um administrador pode mover uma tag publicada para outro commit.
 
 ## Regras
 
