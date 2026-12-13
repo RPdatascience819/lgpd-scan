@@ -10,6 +10,7 @@ import pytest
 import lgpd_scan
 from lgpd_scan._sinteticos import gerar_cnpj, gerar_cpf, gerar_email, gerar_telefone
 from lgpd_scan.cli import main
+from lgpd_scan.report import caminho_seguro
 from lgpd_scan.scoring import Achado, classificar_celula
 
 PROIBIDOS = frozenset({"socket", "http", "urllib", "requests"})
@@ -111,7 +112,7 @@ def test_anonymize_nao_traz_valor_original_no_stdout_no_stderr_nem_na_copia(
     copia = tmp_path / "anonimizado.csv"
     assert main(["anonymize", str(arquivo), "--output", str(copia)]) == 0
     captura = capsys.readouterr()
-    assert str(copia) in captura.out  # há resumo: o teste não passa por saída vazia
+    assert caminho_seguro(str(copia)) in captura.out  # há resumo: o teste não passa por saída vazia
     _sem_vazamento(captura.out, proibidas)
     _sem_vazamento(captura.err, proibidas)
     texto = copia.read_text(encoding="utf-8")
@@ -263,6 +264,40 @@ def test_anonymize_com_saida_criada_durante_a_execucao_nao_vaza_o_cpf(
     assert chamadas  # a corrida realmente aconteceu
     assert saida.read_text(encoding="utf-8") == "criado por outro"
     _sem_vazamento_nas_saidas(capsys, proibidas, "err", "já existe")
+
+
+def _erro_do_argparse(
+    argv: list[str], capsys: pytest.CaptureFixture[str], proibidas: set[str]
+) -> None:
+    """O argparse recusa `argv` com código 2, a mensagem sai e não traz o valor recusado."""
+    with pytest.raises(SystemExit) as saida:
+        main(argv)
+    assert saida.value.code == 2
+    _sem_vazamento_nas_saidas(capsys, proibidas, "err", "error:")
+
+
+def test_subcomando_invalido_nao_vaza_o_cpf_do_argumento(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cpf, proibidas = _cpf_de_caminho(309)
+    _erro_do_argparse([f"extrato_{cpf}.csv"], capsys, proibidas)
+
+
+def test_argumento_a_mais_no_scan_nao_vaza_o_cpf(
+    csv_sintetico: tuple[Path, set[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    arquivo, _ = csv_sintetico
+    cpf, proibidas = _cpf_de_caminho(310)
+    _erro_do_argparse(["scan", str(arquivo), f"extrato_{cpf}.csv"], capsys, proibidas)
+
+
+def test_erro_dentro_do_subcomando_anonymize_nao_vaza_o_cpf(
+    csv_sintetico: tuple[Path, set[str]], capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    arquivo, _ = csv_sintetico
+    cpf, proibidas = _cpf_de_caminho(311)
+    argv = ["anonymize", str(arquivo), "--output", str(tmp_path / "s.csv"), "--mode", cpf]
+    _erro_do_argparse(argv, capsys, proibidas)
 
 
 def test_o_detector_de_vazamento_acusa_um_vazamento_real() -> None:

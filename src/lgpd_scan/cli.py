@@ -38,8 +38,16 @@ SAIDA_RISCO = 1
 SAIDA_ERRO = 2
 
 
+class _Parser(argparse.ArgumentParser):
+    """O argparse repete na mensagem de erro o argumento recusado ("extrato_<CPF>.csv"):
+    a mensagem passa pela mesma máscara dos caminhos. Os subparsers herdam esta classe."""
+
+    def error(self, message: str) -> NoReturn:
+        super().error(caminho_seguro(message))
+
+
 def _criar_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="lgpd-scan",
         description="Encontra dados pessoais brasileiros, avalia o risco e mascara.",
     )
@@ -95,7 +103,7 @@ def _criar_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=("mask",),
         default="mask",
-        help="modo de mascaramento;só existe mask (padrão: mask)",
+        help="modo de mascaramento; só existe mask (padrão: mask)",
     )
     anonymize.add_argument(
         "--force", action="store_true", help="sobrescreve o arquivo de saída se ele já existir"
