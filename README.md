@@ -3,7 +3,7 @@
 > Encontre dados pessoais brasileiros escondidos em arquivos CSV, avalie o risco e gere uma
 > cópia com os dados mascarados, tudo pela linha de comando.
 
-![Terminal: o scan acha CPFs com risco ALTO, o anonymize mascara 4.061 células e um novo scan da cópia dá risco NENHUM](docs/img/demo.svg)
+![Terminal: o scan acha CPFs com risco ALTO, o anonymize mascara 4.061 células e um novo scan da cópia dá risco NENHUM (restam só suspeitas, que não entram no risco)](https://raw.githubusercontent.com/RPdatascience819/lgpd-scan/main/docs/img/demo.svg)
 
 **Status:** v0.1.0, a primeira versão utilizável: arquivos CSV; CPF, CNPJ, e-mail e
 telefone; comandos `scan` e `anonymize` (modo `mask`). Leia as [Limitações](#limitações)
@@ -44,7 +44,7 @@ Um número solto que *poderia* ser CPF ou telefone tem confiança média e só c
 tipo aparece em pelo menos metade das células preenchidas da coluna. Abaixo disso, ele
 vira **suspeita**: aparece no relatório, mas não entra no risco. É o que evita que uma
 coluna de códigos de pedido de 11 dígitos seja tratada como coluna de CPF. Detalhes no
-[ADR-0007](docs/adr/0007-confianca-e-risco.md).
+[ADR-0007](https://github.com/RPdatascience819/lgpd-scan/blob/main/docs/adr/0007-confianca-e-risco.md).
 
 Opções: `--format table|json`, `--output CAMINHO`, `--encoding ENC` e `--delimiter CHAR`
 (codificação e delimitador são detectados quando omitidos).
@@ -87,7 +87,7 @@ pessoal completo, só amostras mascaradas.
 - **Suspeitas não contam.** Um CPF sem formatação, solto numa coluna em que é minoria, sai
   como suspeita: o risco não sobe e ele não é mascarado sem `--incluir-suspeitas`.
 - **CNPJ alfanumérico:** aceito com letras maiúsculas `A–Z`. A Receita ainda não confirmou
-  se exclui alguma letra ([ADR-0005](docs/adr/0005-cnpj-alfanumerico.md)).
+  se exclui alguma letra ([ADR-0005](https://github.com/RPdatascience819/lgpd-scan/blob/main/docs/adr/0005-cnpj-alfanumerico.md)).
 - **Dígitos de largura total** (`１２３`) e outras formas Unicode de dígito não são
   reconhecidos.
 - **CSV em UTF-16 sem BOM** precisa de `--encoding utf-16-le` ou `utf-16-be`; sem isso, a
@@ -147,15 +147,17 @@ docs/img/        imagem da demonstração (gerada por examples/gerar_demo.py)
 
 Este é um projeto sobre LGPD num repositório público: **nenhum dado pessoal real**
 entra aqui, nem "mascarado". Testes e exemplos usam só valores gerados por código.
-Regras completas em [CONTRIBUTING](CONTRIBUTING.md#dados-pessoais-regra-inegociável).
+Regras completas em [CONTRIBUTING](https://github.com/RPdatascience819/lgpd-scan/blob/main/CONTRIBUTING.md#dados-pessoais-regra-inegociável).
 
 ## Processo
 
-- [CONTRIBUTING](CONTRIBUTING.md): fluxo de branches, commits, DoR e DoD
-- [Decisões de arquitetura (ADRs)](docs/adr/)
-- [Contas e serviços](docs/contas-e-servicos.md)
+- [CONTRIBUTING](https://github.com/RPdatascience819/lgpd-scan/blob/main/CONTRIBUTING.md): fluxo de branches, commits, DoR e DoD
+- [Decisões de arquitetura (ADRs)](https://github.com/RPdatascience819/lgpd-scan/tree/main/docs/adr)
+- [Contas e serviços](https://github.com/RPdatascience819/lgpd-scan/blob/main/docs/contas-e-servicos.md)
 - [Board da Fase 1](https://github.com/RPdatascience819/lgpd-scan/milestone/2)
+
+**Uso de IA:** desenvolvido com assistência de IA; decisões, revisão e testes são meus.
 
 ## Licença
 
-MIT. Veja [LICENSE](LICENSE).
+MIT. Veja [LICENSE](https://github.com/RPdatascience819/lgpd-scan/blob/main/LICENSE).
