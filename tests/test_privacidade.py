@@ -326,6 +326,25 @@ def test_erro_dentro_do_subcomando_anonymize_nao_vaza_o_cpf(
     _erro_do_argparse(argv, capsys, proibidas)
 
 
+@pytest.mark.parametrize("tipo", TIPOS_NO_CAMINHO)
+@pytest.mark.parametrize("comando", ["scan", "anonymize"])
+def test_encoding_recusado_nao_vaza_o_valor(
+    csv_sintetico: tuple[Path, set[str]],
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    comando: str,
+    tipo: str,
+) -> None:
+    """Argumentos trocados (`--encoding <caminho>`) ecoavam o valor recusado por inteiro."""
+    arquivo, _ = csv_sintetico
+    valor, proibidas = _valor_de_caminho(tipo, 312)
+    argv = [comando, str(arquivo), "--encoding", f"extrato_{valor}.csv"]
+    if comando == "anonymize":
+        argv += ["--output", str(tmp_path / "s.csv")]
+    assert main(argv) == 2
+    _sem_vazamento_nas_saidas(capsys, proibidas, "err", "codificação não suportada")
+
+
 def test_o_detector_de_vazamento_acusa_um_vazamento_real() -> None:
     with pytest.raises(AssertionError, match="apareceram"):
         _sem_vazamento("cpf 111.444.777-35 no texto", {"111.444.777-35"})

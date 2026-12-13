@@ -227,7 +227,8 @@ def _comando_scan(args: argparse.Namespace) -> int:
         leitor = LeitorCsv(arquivo, encoding=args.encoding, delimitador=args.delimiter)
         analise = analisar(leitor, arquivo.name)
     except ErroLeitura as erro:
-        return _erro(str(erro))
+        # A mensagem pode trazer um valor digitado pelo usuário (ex.: `--encoding <caminho>`).
+        return _erro(caminho_seguro(str(erro)))
     except OSError as erro:
         return _erro(f"não foi possível ler o arquivo: {erro.strerror or type(erro).__name__}")
 
@@ -283,7 +284,8 @@ def _comando_anonymize(args: argparse.Namespace) -> int:
             delimitador=args.delimiter,
         )
     except ErroLeitura as erro:
-        return _erro(str(erro))
+        # A mensagem pode trazer um valor digitado pelo usuário (ex.: `--encoding <caminho>`).
+        return _erro(caminho_seguro(str(erro)))
     except OSError as erro:
         return _erro(
             f"não foi possível ler ou gravar os arquivos: {erro.strerror or type(erro).__name__}"
