@@ -78,7 +78,7 @@ O LGPD-Scan roda só na sua máquina: não envia nada pela rede, não guarda có
 nunca altera o arquivo original. Nenhuma saída (terminal, JSON, `--output`) mostra um valor
 pessoal completo, só amostras mascaradas. Os caminhos de arquivo impressos nas mensagens
 também passam pela máscara: uma pasta com 9 ou mais dígitos seguidos, ou com algo que
-pareça telefone, CPF ou e-mail, aparece mascarada.
+pareça CPF, CNPJ, e-mail ou telefone, aparece mascarada.
 
 ## Limitações
 
