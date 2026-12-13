@@ -41,7 +41,7 @@ SAIDA_ERRO = 2
 def _criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lgpd-scan",
-        description="Encontra dados pessoais brasileiros, avalia o risco e anonimiza.",
+        description="Encontra dados pessoais brasileiros, avalia o risco e mascara.",
     )
     parser.add_argument("--version", action="version", version=f"lgpd-scan {__version__}")
     subcomandos = parser.add_subparsers(dest="comando", required=True, metavar="COMANDO")
@@ -77,7 +77,7 @@ def _criar_parser() -> argparse.ArgumentParser:
         "anonymize",
         help="grava uma cópia do arquivo com os dados pessoais mascarados",
         description=(
-            "Grava uma cópia anonimizada do arquivo CSV: mascara só o trecho que é dado pessoal "
+            "Grava uma cópia mascarada do arquivo CSV: mascara só o trecho que é dado pessoal "
             "e preserva o resto, o cabeçalho, o delimitador e a codificação. Nunca altera nem "
             "sobrescreve o arquivo de entrada. Código de saída: 0 em sucesso, mesmo sem nada a "
             "mascarar; 2 em erro de uso, de leitura ou de gravação."
@@ -89,13 +89,13 @@ def _criar_parser() -> argparse.ArgumentParser:
         metavar="SAIDA",
         type=Path,
         required=True,
-        help="arquivo da cópia anonimizada (obrigatório; não pode ser a entrada)",
+        help="arquivo da cópia mascarada (obrigatório; não pode ser a entrada)",
     )
     anonymize.add_argument(
         "--mode",
         choices=("mask",),
         default="mask",
-        help="modo de anonimização; só existe mask (padrão: mask)",
+        help="modo de mascaramento;só existe mask (padrão: mask)",
     )
     anonymize.add_argument(
         "--force", action="store_true", help="sobrescreve o arquivo de saída se ele já existir"
@@ -248,14 +248,14 @@ def _escrever_resumo(resumo: ResumoAnonimizacao, saida: Path) -> int | None:
     total = sum(resumo.celulas_alteradas.values())
 
     def escrever() -> None:
-        sys.stdout.write(f"Anonimização concluída: {total} célula(s) alterada(s).\n")
+        sys.stdout.write(f"Mascaramento concluído: {total} célula(s) alterada(s).\n")
         for tipo, quantas in sorted(resumo.celulas_alteradas.items()):
             sys.stdout.write(f"  {tipo.value}: {quantas}\n")
         sys.stdout.write(f"Arquivo gravado em {caminho_seguro(saida)}\n")
 
     # A cópia já está gravada: a mensagem avisa, para ninguém repetir a operação.
     return _escrever_protegido(
-        escrever, f" (a cópia anonimizada FOI gravada em {caminho_seguro(saida)})"
+        escrever, f" (a cópia mascarada FOI gravada em {caminho_seguro(saida)})"
     )
 
 

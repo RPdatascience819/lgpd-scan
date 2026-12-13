@@ -489,7 +489,7 @@ def test_ajuda_em_portugues(capsys: pytest.CaptureFixture[str]) -> None:
         main(["anonymize", "--help"])
     assert saida.value.code == 0
     ajuda = capsys.readouterr().out
-    assert "cópia anonimizada" in ajuda
+    assert "cópia mascarada" in ajuda
     assert "sobrescreve" in ajuda
     assert "--incluir-suspeitas" in ajuda
 
