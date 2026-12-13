@@ -7,6 +7,7 @@ mascarada em `scoring`, e este módulo só a repassa.
 import io
 import json
 import ntpath
+import os
 import re
 from typing import TextIO
 
@@ -136,6 +137,16 @@ def nome_de_coluna_seguro(nome: str) -> str:
     return _DIGITOS_LONGOS.sub(lambda m: "*" * len(m.group()), nome)
 
 
+def caminho_seguro(caminho: str | os.PathLike[str]) -> str:
+    """O caminho pronto para uma mensagem: dado pessoal mascarado e só caracteres imprimíveis.
+
+    Mascara o caminho inteiro, pastas também: "extrato_<CPF>/x.csv" vaza tanto quanto
+    "extrato_<CPF>.csv". Controle (ESC, quebra de linha) vira `?`, para o nome não mexer no
+    terminal.
+    """
+    return "".join(c if c.isprintable() else "?" for c in nome_de_coluna_seguro(str(caminho)))
+
+
 def _milhar(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
@@ -237,7 +248,7 @@ def renderizar_tabela(analise: Analise, console: Console, *, caminho: str | None
     # `Text` em toda célula, título e corpo: nome de arquivo e de coluna vêm de fora e não
     # podem ser interpretados como markup do Rich (`[bold]`) nem como emoji (`:smile:`).
     unidade = "linha" if analise.linhas == 1 else "linhas"
-    arquivo = "".join(c if c.isprintable() else "?" for c in nome_de_coluna_seguro(analise.arquivo))
+    arquivo = caminho_seguro(analise.arquivo)
     corpo = f"{arquivo} · {_milhar(analise.linhas)} {unidade}"
     console.print(Panel(Text(corpo), title="LGPD-Scan", expand=False))
     risco = analise.risco

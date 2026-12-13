@@ -20,6 +20,7 @@ from lgpd_scan._arquivos import e_o_mesmo_arquivo
 from lgpd_scan.anonymize import ResumoAnonimizacao, anonimizar
 from lgpd_scan.readers import ErroLeitura, LeitorCsv
 from lgpd_scan.report import (
+    caminho_seguro,
     criar_console,
     nome_de_coluna_seguro,
     renderizar_json,
@@ -198,9 +199,9 @@ def _verificar_caminhos(arquivo: Path, saida: Path | None) -> str | None:
         if saida is not None and e_o_mesmo_arquivo(arquivo, saida):
             return "--output não pode ser o arquivo de entrada"
         if not arquivo.exists():
-            return f"arquivo não encontrado: {arquivo}"
+            return f"arquivo não encontrado: {caminho_seguro(arquivo)}"
         if not arquivo.is_file():
-            return f"não é um arquivo: {arquivo}"
+            return f"não é um arquivo: {caminho_seguro(arquivo)}"
     except (OSError, RuntimeError) as erro:
         # PermissionError na travessia (Python 3.11 a 3.13) e laço de symlink (RuntimeError).
         detalhe = getattr(erro, "strerror", None) or type(erro).__name__
@@ -238,7 +239,7 @@ def _comando_scan(args: argparse.Namespace) -> int:
             return _erro(
                 f"não foi possível gravar o relatório: {erro.strerror or type(erro).__name__}"
             )
-        print(f"Relatório gravado em {saida}", file=sys.stderr)
+        print(f"Relatório gravado em {caminho_seguro(saida)}", file=sys.stderr)
     return SAIDA_RISCO if analise.risco in (Risco.MEDIO, Risco.ALTO) else SAIDA_OK
 
 
@@ -250,10 +251,12 @@ def _escrever_resumo(resumo: ResumoAnonimizacao, saida: Path) -> int | None:
         sys.stdout.write(f"Anonimização concluída: {total} célula(s) alterada(s).\n")
         for tipo, quantas in sorted(resumo.celulas_alteradas.items()):
             sys.stdout.write(f"  {tipo.value}: {quantas}\n")
-        sys.stdout.write(f"Arquivo gravado em {saida}\n")
+        sys.stdout.write(f"Arquivo gravado em {caminho_seguro(saida)}\n")
 
     # A cópia já está gravada: a mensagem avisa, para ninguém repetir a operação.
-    return _escrever_protegido(escrever, f" (a cópia anonimizada FOI gravada em {saida})")
+    return _escrever_protegido(
+        escrever, f" (a cópia anonimizada FOI gravada em {caminho_seguro(saida)})"
+    )
 
 
 def _comando_anonymize(args: argparse.Namespace) -> int:

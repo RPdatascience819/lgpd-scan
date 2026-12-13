@@ -136,6 +136,93 @@ def test_anonymize_de_csv_sem_cabecalho_nao_vaza_a_primeira_linha(
     _sem_vazamento(copia.read_text(encoding="utf-8"), proibidas)
 
 
+def _cpf_de_caminho(semente: int) -> tuple[str, set[str]]:
+    """Um CPF formatado para pôr no nome de arquivo ou pasta, e as formas proibidas dele."""
+    cpf = gerar_cpf(random.Random(semente), formatado=True)
+    return cpf, _formas_proibidas([cpf])
+
+
+def _sem_vazamento_nas_saidas(
+    capsys: pytest.CaptureFixture[str], proibidas: set[str], esperado_em: str, trecho: str
+) -> None:
+    """A mensagem saiu (o teste não passa por saída vazia) e nenhum fluxo traz o CPF."""
+    captura = capsys.readouterr()
+    fluxo = captura.out if esperado_em == "out" else captura.err
+    assert trecho in fluxo
+    _sem_vazamento(captura.out, proibidas)
+    _sem_vazamento(captura.err, proibidas)
+
+
+def test_scan_com_output_nao_vaza_o_cpf_do_caminho_do_relatorio(
+    csv_sintetico: tuple[Path, set[str]], capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    arquivo, _ = csv_sintetico
+    cpf, proibidas = _cpf_de_caminho(301)
+    destino = tmp_path / f"relatorio_{cpf}.json"
+    assert main(["scan", str(arquivo), "--format", "json", "--output", str(destino)]) == 1
+    assert destino.exists()  # o relatório foi gravado: a mensagem é a de sucesso
+    _sem_vazamento_nas_saidas(capsys, proibidas, "err", "Relatório gravado em")
+
+
+def test_anonymize_nao_vaza_o_cpf_do_caminho_da_copia(
+    csv_sintetico: tuple[Path, set[str]], capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    arquivo, _ = csv_sintetico
+    cpf, proibidas = _cpf_de_caminho(302)
+    copia = tmp_path / f"copia_{cpf}.csv"
+    assert main(["anonymize", str(arquivo), "--output", str(copia)]) == 0
+    assert copia.exists()
+    _sem_vazamento_nas_saidas(capsys, proibidas, "out", "Arquivo gravado em")
+
+
+@pytest.mark.parametrize("comando", ["scan", "anonymize"])
+def test_entrada_inexistente_nao_vaza_o_cpf_do_caminho(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, comando: str
+) -> None:
+    cpf, proibidas = _cpf_de_caminho(303)
+    entrada = tmp_path / f"faltando_{cpf}.csv"
+    argv = [comando, str(entrada)]
+    if comando == "anonymize":
+        argv += ["--output", str(tmp_path / "s.csv")]
+    assert main(argv) == 2
+    _sem_vazamento_nas_saidas(capsys, proibidas, "err", "arquivo não encontrado")
+
+
+@pytest.mark.parametrize("comando", ["scan", "anonymize"])
+def test_entrada_que_e_pasta_nao_vaza_o_cpf_do_caminho(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, comando: str
+) -> None:
+    cpf, proibidas = _cpf_de_caminho(304)
+    pasta = tmp_path / f"pasta_{cpf}"
+    pasta.mkdir()
+    argv = [comando, str(pasta)]
+    if comando == "anonymize":
+        argv += ["--output", str(tmp_path / "s.csv")]
+    assert main(argv) == 2
+    _sem_vazamento_nas_saidas(capsys, proibidas, "err", "não é um arquivo")
+
+
+def test_anonymize_com_pasta_da_saida_inexistente_nao_vaza_o_cpf(
+    csv_sintetico: tuple[Path, set[str]], capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    arquivo, _ = csv_sintetico
+    cpf, proibidas = _cpf_de_caminho(305)
+    saida = tmp_path / f"sem_pasta_{cpf}" / "x.csv"
+    assert main(["anonymize", str(arquivo), "--output", str(saida)]) == 2
+    _sem_vazamento_nas_saidas(capsys, proibidas, "err", "pasta da saída não existe")
+
+
+def test_anonymize_com_saida_que_e_pasta_nao_vaza_o_cpf(
+    csv_sintetico: tuple[Path, set[str]], capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    arquivo, _ = csv_sintetico
+    cpf, proibidas = _cpf_de_caminho(306)
+    pasta = tmp_path / f"dir_{cpf}"
+    pasta.mkdir()
+    assert main(["anonymize", str(arquivo), "--output", str(pasta)]) == 2
+    _sem_vazamento_nas_saidas(capsys, proibidas, "err", "a saída é um diretório")
+
+
 def test_o_detector_de_vazamento_acusa_um_vazamento_real() -> None:
     with pytest.raises(AssertionError, match="apareceram"):
         _sem_vazamento("cpf 111.444.777-35 no texto", {"111.444.777-35"})
