@@ -76,7 +76,9 @@ encontra dado pessoal, sem flag extra.
 
 O LGPD-Scan roda só na sua máquina: não envia nada pela rede, não guarda cópia de nada e
 nunca altera o arquivo original. Nenhuma saída (terminal, JSON, `--output`) mostra um valor
-pessoal completo, só amostras mascaradas.
+pessoal completo, só amostras mascaradas. Os caminhos de arquivo impressos nas mensagens
+também passam pela máscara: uma pasta com 9 ou mais dígitos seguidos, ou com algo que
+pareça telefone, CPF ou e-mail, aparece mascarada.
 
 ## Limitações
 
@@ -106,7 +108,7 @@ pessoal completo, só amostras mascaradas.
 ## O que vem na Fase 2
 
 Planejado, sem data: leitura de Excel, Parquet e SQLite; detecção de RG, CEP e placa de
-veículo; relatório em HTML; modos de anonimização `hash`, `redact` e `drop`.
+veículo; relatório em HTML; outros modos do `anonymize`: `hash`, `redact` e `drop`.
 
 ## Desenvolvimento
 
