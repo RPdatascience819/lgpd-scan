@@ -52,7 +52,7 @@ def _publicar(temporario: Path, saida: Path, forcar: bool) -> None:
     try:
         os.link(temporario, saida)  # falha com FileExistsError se o destino já existe
     except FileExistsError:
-        raise ErroLeitura(_JA_EXISTE.format(saida)) from None
+        raise ErroLeitura(_JA_EXISTE.format(caminho_seguro(saida))) from None
     except OSError:
         # Sistema de arquivos sem hardlink: sobra a janela entre a checagem e a troca.
         os.replace(temporario, saida)
@@ -173,7 +173,7 @@ def anonimizar(
     if not saida.parent.is_dir():
         raise ErroLeitura(f"a pasta da saída não existe: {caminho_seguro(saida.parent)}")
     if saida.exists() and not forcar:
-        raise ErroLeitura(_JA_EXISTE.format(saida))
+        raise ErroLeitura(_JA_EXISTE.format(caminho_seguro(saida)))
 
     leitor = LeitorCsv(entrada, encoding=encoding, delimitador=delimitador)
     analise = analisar(leitor, entrada.name)

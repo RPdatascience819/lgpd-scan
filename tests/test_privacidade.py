@@ -10,6 +10,7 @@ import pytest
 import lgpd_scan
 from lgpd_scan._sinteticos import gerar_cnpj, gerar_cpf, gerar_email, gerar_telefone
 from lgpd_scan.cli import main
+from lgpd_scan.scoring import Achado, classificar_celula
 
 PROIBIDOS = frozenset({"socket", "http", "urllib", "requests"})
 RAIZ_SRC = Path(lgpd_scan.__file__).parent
@@ -221,6 +222,47 @@ def test_anonymize_com_saida_que_e_pasta_nao_vaza_o_cpf(
     pasta.mkdir()
     assert main(["anonymize", str(arquivo), "--output", str(pasta)]) == 2
     _sem_vazamento_nas_saidas(capsys, proibidas, "err", "a saída é um diretório")
+
+
+def test_anonymize_com_saida_existente_nao_vaza_o_cpf(
+    csv_sintetico: tuple[Path, set[str]], capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    arquivo, _ = csv_sintetico
+    cpf, proibidas = _cpf_de_caminho(307)
+    saida = tmp_path / f"existente_{cpf}.csv"
+    saida.write_text("já estava aqui", encoding="utf-8")
+    assert main(["anonymize", str(arquivo), "--output", str(saida)]) == 2
+    assert saida.read_text(encoding="utf-8") == "já estava aqui"
+    _sem_vazamento_nas_saidas(capsys, proibidas, "err", "já existe")
+
+
+def test_anonymize_com_saida_criada_durante_a_execucao_nao_vaza_o_cpf(
+    csv_sintetico: tuple[Path, set[str]],
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A outra mensagem de "já existe": a saída surge entre a checagem e a publicação.
+
+    A corrida é forçada sem depender de tempo, como em `test_anonymize`: a primeira
+    classificação de célula da gravação cria o arquivo de saída.
+    """
+    arquivo, _ = csv_sintetico
+    cpf, proibidas = _cpf_de_caminho(308)
+    saida = tmp_path / f"corrida_{cpf}.csv"
+    chamadas: list[int] = []
+
+    def cria_a_saida(texto: str, nome: str) -> list[Achado]:
+        chamadas.append(1)
+        if len(chamadas) == 1:
+            saida.write_text("criado por outro", encoding="utf-8")
+        return classificar_celula(texto, nome)
+
+    monkeypatch.setattr("lgpd_scan.anonymize.classificar_celula", cria_a_saida)
+    assert main(["anonymize", str(arquivo), "--output", str(saida)]) == 2
+    assert chamadas  # a corrida realmente aconteceu
+    assert saida.read_text(encoding="utf-8") == "criado por outro"
+    _sem_vazamento_nas_saidas(capsys, proibidas, "err", "já existe")
 
 
 def test_o_detector_de_vazamento_acusa_um_vazamento_real() -> None:
