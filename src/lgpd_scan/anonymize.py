@@ -18,7 +18,7 @@ from lgpd_scan._arquivos import e_o_mesmo_arquivo
 from lgpd_scan.detectors.base import Tipo
 from lgpd_scan.mascara import mascarar
 from lgpd_scan.readers import ErroLeitura, LeitorCsv
-from lgpd_scan.report import nome_de_coluna_seguro
+from lgpd_scan.report import caminho_seguro, nome_de_coluna_seguro
 from lgpd_scan.scoring import Analise, analisar, classificar_celula, conta, efetivo
 
 _JA_EXISTE: Final = "o arquivo de saída já existe: {}; use --force para sobrescrever"
@@ -52,7 +52,7 @@ def _publicar(temporario: Path, saida: Path, forcar: bool) -> None:
     try:
         os.link(temporario, saida)  # falha com FileExistsError se o destino já existe
     except FileExistsError:
-        raise ErroLeitura(_JA_EXISTE.format(saida)) from None
+        raise ErroLeitura(_JA_EXISTE.format(caminho_seguro(saida))) from None
     except OSError:
         # Sistema de arquivos sem hardlink: sobra a janela entre a checagem e a troca.
         os.replace(temporario, saida)
@@ -169,11 +169,11 @@ def anonimizar(
     if e_o_mesmo_arquivo(entrada, saida):
         raise ErroLeitura("--output não pode ser o arquivo de entrada")
     if saida.is_dir():
-        raise ErroLeitura(f"a saída é um diretório: {saida}")
+        raise ErroLeitura(f"a saída é um diretório: {caminho_seguro(saida)}")
     if not saida.parent.is_dir():
-        raise ErroLeitura(f"a pasta da saída não existe: {saida.parent}")
+        raise ErroLeitura(f"a pasta da saída não existe: {caminho_seguro(saida.parent)}")
     if saida.exists() and not forcar:
-        raise ErroLeitura(_JA_EXISTE.format(saida))
+        raise ErroLeitura(_JA_EXISTE.format(caminho_seguro(saida)))
 
     leitor = LeitorCsv(entrada, encoding=encoding, delimitador=delimitador)
     analise = analisar(leitor, entrada.name)

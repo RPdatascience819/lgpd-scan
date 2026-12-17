@@ -31,7 +31,7 @@ def _valores_do_csv() -> set[str]:
 
 def test_demo_mostra_a_sequencia_completa() -> None:
     texto = "\n".join(_linhas_do_svg())
-    for esperado in ("risco ALTO", "Anonimização concluída", "risco NENHUM", "***998698**"):
+    for esperado in ("risco ALTO", "Mascaramento concluído", "risco NENHUM", "***998698**"):
         assert esperado in texto  # controle: o extrator lê o SVG de verdade
 
 

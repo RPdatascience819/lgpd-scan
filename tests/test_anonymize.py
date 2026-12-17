@@ -17,6 +17,7 @@ from lgpd_scan.detectors.base import Ocorrencia, Tipo
 from lgpd_scan.detectors.cpf import detectar_cpf
 from lgpd_scan.detectors.telefone import detectar_telefone
 from lgpd_scan.readers import LeitorCsv
+from lgpd_scan.report import caminho_seguro
 from lgpd_scan.scoring import Achado, Analise, Confianca, Risco, analisar, classificar_celula
 
 RNG = random.Random(11)
@@ -462,7 +463,7 @@ def test_resumo_no_stdout_traz_tipos_e_caminho_sem_valores(
     assert "2 célula" in out
     assert "cpf: 1" in out
     assert "email: 1" in out
-    assert str(saida) in out
+    assert caminho_seguro(str(saida)) in out
     assert cpf not in out
     assert email not in out
 
@@ -489,7 +490,7 @@ def test_ajuda_em_portugues(capsys: pytest.CaptureFixture[str]) -> None:
         main(["anonymize", "--help"])
     assert saida.value.code == 0
     ajuda = capsys.readouterr().out
-    assert "cópia anonimizada" in ajuda
+    assert "cópia mascarada" in ajuda
     assert "sobrescreve" in ajuda
     assert "--incluir-suspeitas" in ajuda
 
@@ -570,7 +571,7 @@ def test_erro_ao_escrever_o_resumo_da_2(
     assert "não foi possível escrever a saída" in erro
     # A cópia já existe: a mensagem diz isso e onde, para ninguém repetir a operação.
     assert "FOI gravada" in erro
-    assert str(tmp_path / "s.csv") in erro
+    assert caminho_seguro(str(tmp_path / "s.csv")) in erro
     assert (tmp_path / "s.csv").exists()
 
 
