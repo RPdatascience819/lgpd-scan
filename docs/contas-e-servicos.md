@@ -7,8 +7,8 @@ de senhas do responsável; chaves de API são geradas só na fase que as usa.
 | Serviço | Para que serve | Fase que usa | Conta criada | 2FA | Plano |
 |---|---|---|---|---|---|
 | GitHub | Código, PRs, CI (Actions), Dependabot, ruleset da `main` | Fase 0 em diante | sim | sim | Free |
-| PyPI | Publicar o pacote `lgpd-scan` | Fase 1 (Task 13) | não | obrigatório pelo PyPI | Gratuito |
-| TestPyPI | Ensaiar a publicação sem afetar o PyPI real | Fase 1 (Task 13) | não | obrigatório pelo PyPI | Gratuito |
+| PyPI | Publicar o pacote `lgpd-scan` | Fase 1 (Task 13) | sim | obrigatório pelo PyPI | Gratuito |
+| TestPyPI | Ensaiar a publicação sem afetar o PyPI real | Fase 1 (Task 13) | sim | obrigatório pelo PyPI | Gratuito |
 
 ## Publicação sem token (Trusted Publishing)
 

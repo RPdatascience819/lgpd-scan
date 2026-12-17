@@ -1,6 +1,6 @@
 [project]
 name = "lgpd-scan"
-version = "0.1.0rc1"
+version = "0.1.0"
 description = "Encontra CPF, CNPJ, e-mail e telefone em arquivos CSV, avalia o risco e mascara."
 readme = "README.md"
 license = "MIT"
