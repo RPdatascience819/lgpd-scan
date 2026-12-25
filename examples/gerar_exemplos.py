@@ -1,8 +1,8 @@
 """Gera ``clientes_ficticios.csv``, o CSV de demonstração do LGPD-Scan.
 
 Todos os dados são 100% sintéticos: CPFs, CNPJs, telefones e e-mails vêm de
-``lgpd_scan._sinteticos`` (dígitos verificadores válidos, domínios reservados
-para exemplo) e os nomes são sorteados de duas listas curtas. Nenhuma pessoa
+``lgpd_scan._sinteticos`` (dígitos verificadores válidos, domínios de
+exemplo) e os nomes são sorteados de duas listas curtas. Nenhuma pessoa
 real aparece aqui.
 
 A semente é fixa (``random.Random(2026)``), então rodar o script de novo gera
