@@ -3,7 +3,15 @@
 > Encontre dados pessoais brasileiros escondidos em arquivos CSV, avalie o risco e gere uma
 > cópia com os dados mascarados, tudo pela linha de comando.
 
+Planilhas exportadas circulam por e-mail e pastas compartilhadas com CPF e telefone em
+colunas que ninguém lembra, às vezes no meio de um campo de observações. O LGPD-Scan ajuda
+a descobrir onde esses dados estão, sem que o arquivo saia da sua máquina.
+
 ![Terminal: o scan acha CPFs com risco ALTO, o anonymize mascara 4.061 células e um novo scan da cópia dá risco NENHUM (restam só suspeitas, que não entram no risco)](https://raw.githubusercontent.com/RPdatascience819/lgpd-scan/main/docs/img/demo.svg)
+
+> **Risco NENHUM não quer dizer "sem dados pessoais".** Nesta demonstração, as suspeitas que
+> restam na cópia incluem 38 telefones soltos em texto livre, ainda legíveis. A opção
+> `--incluir-suspeitas` mascara também as suspeitas, inclusive os alarmes falsos.
 
 **Status:** v0.1.0, a primeira versão utilizável: arquivos CSV; CPF, CNPJ, e-mail e
 telefone; comandos `scan` e `anonymize` (modo `mask`). Leia as [Limitações](#limitações)
@@ -16,6 +24,14 @@ Requer Python 3.11 ou mais novo.
 ```bash
 uvx lgpd-scan scan planilha.csv     # roda sem instalar (uv)
 pipx install lgpd-scan              # ou instala o comando lgpd-scan, isolado
+```
+
+Para testar sem usar um arquivo seu, baixe o
+[`clientes_ficticios.csv`](https://github.com/RPdatascience819/lgpd-scan/blob/main/examples/clientes_ficticios.csv),
+com 1.000 linhas de dados sintéticos, e rode na pasta em que ele ficou:
+
+```bash
+uvx lgpd-scan scan clientes_ficticios.csv
 ```
 
 ## Uso
@@ -38,8 +54,10 @@ arquivo recebe um nível de risco:
 | **BAIXO** | só CNPJ (dado de empresa) |
 | **NENHUM** | nada que conte |
 
-**Confiança e suspeitas.** Um valor formatado (no padrão `000.000.000-00`), um e-mail ou um valor
-numa coluna cujo nome indica o tipo (`cpf`, `telefone`) tem confiança alta e sempre conta.
+**Confiança e suspeitas.** Só entram no relatório valores que passam na validação: dígito
+verificador correto no CPF e no CNPJ, DDD existente no telefone. Entre eles, um valor formatado
+(no padrão `000.000.000-00`), um e-mail ou um valor numa coluna cujo nome indica o tipo (`cpf`,
+`telefone`) tem confiança alta e sempre conta.
 Um número solto que *poderia* ser CPF ou telefone tem confiança média e só conta se o mesmo
 tipo aparece em pelo menos metade das células preenchidas da coluna. Abaixo disso, ele
 vira **suspeita**: aparece no relatório, mas não entra no risco. É o que evita que uma
@@ -85,6 +103,12 @@ pareça CPF, CNPJ, e-mail ou telefone, aparece mascarada.
 - **Só CSV.** Excel, Parquet e SQLite ficam para a Fase 2.
 - **Só quatro tipos:** CPF, CNPJ, e-mail e telefone brasileiro. RG, CEP e placa ainda não
   são detectados.
+- **Nem todo dado desses tipos é encontrado.** Os casos abaixo não são reconhecidos e, em
+  geral, não aparecem no relatório e saem **sem máscara** na cópia:
+  - CPF ou CNPJ com dígito verificador errado (por exemplo, com erro de digitação);
+  - CPF que perdeu o zero à esquerda, comum em planilhas que o tratam como número;
+  - telefone sem DDD, com `55` sem o `+` (`5511987654321`) ou com o 9 separado
+    (`11 9 8765-4321`).
 - **Só o modo `mask`.**
 - **Suspeitas não contam.** Um CPF sem formatação, solto numa coluna em que é minoria, sai
   como suspeita: o risco não sobe e ele não é mascarado sem `--incluir-suspeitas`.
