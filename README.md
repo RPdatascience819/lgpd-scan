@@ -134,6 +134,12 @@ pareça CPF, CNPJ, e-mail ou telefone, aparece mascarada.
 Planejado, sem data: leitura de Excel, Parquet e SQLite; detecção de RG, CEP e placa de
 veículo; relatório em HTML; outros modos do `anonymize`: `hash`, `redact` e `drop`.
 
+## Autor e contato
+
+Criado por **Ronaldo Philippe**. Quer conversar sobre o projeto ou sobre os dados pessoais
+nos arquivos da sua empresa? Fale comigo no
+[LinkedIn](https://www.linkedin.com/in/ronaldo-philippe-b14381316/).
+
 ## Desenvolvimento
 
 Pré-requisitos: [git](https://git-scm.com/) e

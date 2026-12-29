@@ -1,8 +1,7 @@
 # Fase 1: fatia vertical publicada (design)
 
 - **Data:** 2026-11-18
-- **Status:** revisado (builder check), com as decisões do usuário incorporadas; aguardando
-  aprovação final
+- **Status:** aprovado e implementado na v0.1.0
 - **Épico:** #22 · **Milestone:** Fase 1
 
 ## 1. Intenção

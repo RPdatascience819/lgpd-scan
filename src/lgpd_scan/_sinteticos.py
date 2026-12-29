@@ -63,5 +63,5 @@ def gerar_telefone(rng: random.Random, *, celular: bool, formatado: bool) -> str
 
 
 def gerar_email(rng: random.Random) -> str:
-    """Gera um e-mail em domínio reservado para exemplos."""
+    """Gera um e-mail fictício; dos domínios usados, só ``example.com`` é reservado."""
     return f"{rng.choice(_NOMES)}{rng.randrange(1000)}@{rng.choice(_DOMINIOS)}"

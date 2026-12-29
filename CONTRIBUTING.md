@@ -32,7 +32,8 @@ uv run pre-commit install     # ativa os hooks de commit e de mensagem
 2. Faça commits pequenos. Os hooks rodam a cada commit; se um falhar, corrija e
    commite de novo (não use `--no-verify`).
 3. Abra o PR para a `main` preenchendo o template, inclusive o checklist.
-4. O CI precisa ficar verde (`pre-commit (lint e higiene)` e `gitleaks (segredos)`).
+4. O CI precisa ficar verde: `pre-commit (lint e higiene)`, `gitleaks (segredos)` e
+   `testes` (tipos e testes em Python 3.11, 3.14 e 3.15).
 5. O merge é sempre **squash**: o título do PR vira a mensagem do commit na `main`,
    então ele deve seguir Conventional Commits.
 
@@ -70,13 +71,11 @@ Este é um projeto sobre LGPD, e o repositório é público.
 ## Qualidade
 
 ```bash
-uv run pre-commit run --all-files   # tudo o que o CI verifica, localmente
+uv run pre-commit run --all-files   # lint, higiene e segredos
 uv run ruff check .                 # lint
 uv run mypy                         # tipos (modo strict)
 uv run pytest                       # testes
 ```
-
-> Na Fase 0 ainda não há código: mypy e pytest não têm o que verificar.
 
 Novos detectores entram com testes de casos válidos, inválidos e de borda.
 
@@ -84,6 +83,6 @@ Novos detectores entram com testes de casos válidos, inválidos e de borda.
 
 - o critério de aceite foi verificado e a evidência está no PR;
 - o CI está verde;
-- testes cobrem o comportamento novo (a partir da Fase 1);
+- testes cobrem o comportamento novo;
 - documentação atualizada, se o comportamento mudou;
 - decisão estrutural nova registrada em ADR.
