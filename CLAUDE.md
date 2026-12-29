@@ -18,9 +18,8 @@ e `docs/adr/`.
   O usuário faz o merge.
 - Versões: consultar a documentação oficial antes de fixar; fixar por tag ou lock.
 - Desvio do plano: avisar, propor, mudar só com ok, registrar em ADR (`docs/adr/`).
-- Escopo da fase atual: Fase 1 (fatia vertical publicada). Referências:
-  [design](docs/design/2026-11-18-fase-1-design.md) e
-  [plano](docs/plans/2026-11-18-fase-1-plano.md).
+- Escopo da fase atual: Fase 2, versão 0.2.0 (detecção melhor em CSV). Referência:
+  [design](docs/design/2026-12-29-deteccao-0.2.0-design.md).
   Pedido fora dela → lembrar e confirmar.
 
 ## Ambiente
